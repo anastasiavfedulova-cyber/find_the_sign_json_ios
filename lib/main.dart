@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io'; // 🚨 ДОБАВЛЕНО: Для проверки платформы (iOS/Android)
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'ble_service.dart';
@@ -31,6 +32,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final BleService _bleService = BleService();
+
   String _status = 'Инициализация...';
   int _rssi = -100;
   bool _isRunning = false;
@@ -58,13 +60,22 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _isRunning = true);
   }
 
+  // 🚨 ИСПРАВЛЕНО: Разделяем логику запроса прав для Android и iOS
   Future<void> _requestPermissions() async {
-    await [
-      Permission.location,
-      Permission.bluetoothScan,
-      Permission.bluetoothConnect,
-      Permission.notification,
-    ].request();
+    if (Platform.isAndroid) {
+      // Для Android оставляем полный набор разрешений
+      await [
+        Permission.location,
+        Permission.bluetoothScan,
+        Permission.bluetoothConnect,
+        Permission.notification,
+      ].request();
+    } else if (Platform.isIOS) {
+      // Для iOS запрашиваем только базовый Bluetooth и уведомления.
+      // Location в iOS не требуется для BLE сканирования.
+      await Permission.bluetooth.request();
+      await Permission.notification.request();
+    }
   }
 
   void _onStart() {
@@ -90,7 +101,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-
     _bleService.triggerBeep();
     setState(() => _beepPressed = true);
     Future.delayed(const Duration(milliseconds: 300), () {
@@ -181,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text(
                             'ВЫЗОВ ЗВУКА',
                             style: TextStyle(
-                              fontSize: 22,
+                              fontSize: 28,
                               fontWeight: FontWeight.bold,
                               color: Colors.white.withOpacity(_beepPressed ? 0.7 : 1.0),
                               letterSpacing: 3,
@@ -193,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Positioned(
                       left: 0,
                       right: 0,
-                      bottom: 10,
+                      bottom: 12,
                       child: IgnorePointer(
                         child: Column(
                           children: [
@@ -201,8 +211,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               _status,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 26,
+                                fontWeight: FontWeight.bold,
                                 color: _statusColor,
                                 shadows: const [
                                   Shadow(
@@ -213,12 +223,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 6),
                             Text(
                               _rssi <= -100 ? 'RSSI: —' : 'RSSI: $_rssi dBm',
                               style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w900,
                                 color: _rssiColor,
                                 shadows: const [
                                   Shadow(
